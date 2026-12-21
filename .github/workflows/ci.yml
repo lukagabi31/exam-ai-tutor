@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - run: pytest
+
+  evaluate:
+    # Re-validates 7,800 generated items, reruns the synthetic-student experiments and the guard fault
+    # injection, and fails the build if any result drops below its regression threshold.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - run: tutor validate --seeds 200
+      - run: tutor eval --out reports/ci --gate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evaluation-report
+          path: reports/ci

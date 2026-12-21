@@ -1,0 +1,267 @@
+# Methodology
+
+How the tutor builds and checks problems, how it models a student, how the policies choose what comes next,
+how the experiments were run, and where it can be wrong.
+
+## 1. Problems
+
+### Generators
+
+Each of the 12 generated skills is a function `(rng, difficulty) -> Draft`. A draft holds the Georgian problem
+statement, the exact answer, three wrong answers with the mistake behind each, the solution steps and the
+parameters. All arithmetic uses `fractions.Fraction`, so `1/3` is never `0,333…` and comparisons are exact.
+Numbers are written the way Georgian school maths writes them: decimal comma (`2,5`), `a/b` fractions,
+a real minus sign (`−7`), brackets around negative numbers inside expressions (`(−3)²`, `5 · (−2)`).
+
+Difficulty changes the numbers and sometimes the question:
+
+| Skill | Difficulty 1 | Difficulty 2 | Difficulty 3 |
+|---|---|---|---|
+| percent | x% of a number | price after an increase | increase or decrease, awkward percentages |
+| linear_equation | `ax + b = c`, positive root | negative roots allowed | x on both sides |
+| quadratic | sum of roots, positive roots | sum of roots, any sign | the larger root |
+| arithmetic_progression | n-th term | n-th term, negative difference | sum of the first n terms |
+| probability | two colours | three colours | sum of two dice |
+| number_sequence | +d, ×q | alternating, squares | Fibonacci-type, growing differences |
+
+### Independent checkers
+
+A wrong answer key is the worst bug an exam tutor can have, and generator code is exactly where such bugs
+hide (an off-by-one in an index, a sign in a formula). So every generator has a checker that recomputes the
+answer from the parameters **by a different method**:
+
+| Skill | Generator computes | Checker computes |
+|---|---|---|
+| fractions | common denominator via LCM | cross-multiplication `(ad ± cb) / bd` |
+| percent | `x · (100 ± p) / 100` | adds or removes 1% p times |
+| successive_percent | `(100 + a)(100 − b) / 100` | applies both changes to a price of 1000 |
+| ratio | `total / (m + n) · m` | tries every split `x + y = total` until `x:y = m:n` |
+| linear_equation | algebra | substitutes x = −200…200 |
+| quadratic | Vieta / discriminant | searches integer roots in −50…50 |
+| arithmetic_progression | closed formulas | builds the sequence term by term |
+| work_rate | `ab / (a + b)` | textbook "units" method: pool of lcm(a, b) units |
+| pythagoras | from the Pythagorean triple | integer square root of `a² + b²` |
+| probability | counted in the generator | enumerates all balls / all 36 dice outcomes |
+| average | `mean · k − sum` | searches the missing value |
+| number_sequence | from the generating rule | fits the rule from the 5 shown terms only |
+
+`tutor validate` generates 7,800 items (13 skills × 3 difficulties × 200 seeds) and checks every one.
+The tutor itself also refuses to show an item that fails a check and tries the next seed instead.
+
+**This caught a real bug during development.** The first work-rate checker simulated the pool filling in small
+time steps. It disagreed with the generator on 171 hard items (e.g. 3 h and 5 h: generator 1,875 h, checker
+29/15 h). The generator was right; the time-stepping checker overshot whenever the answer was not a multiple of
+its step. Replacing it with the textbook units method fixed it. The point stands either way: the two methods
+must agree, and when they do not, a human looks before any student does.
+
+### Misconception distractors
+
+The three wrong options are not random numbers. Each comes from a documented mistake and carries feedback:
+
+| Skill | Misconception | Wrong answer it produces |
+|---|---|---|
+| fractions | `add_across` | `a/b + c/d = (a + c)/(b + d)` |
+| percent | `change_only` | the increase, without adding it to the price |
+| successive_percent | `added_percents` | `+20%` then `−20%` = 100% |
+| linear_equation | `sign_when_moving` | moved a term without changing its sign |
+| quadratic | `vieta_sign` | sum of roots = p instead of −p |
+| arithmetic_progression | `off_by_one` | `a₁ + n·d` instead of `a₁ + (n − 1)d` |
+| work_rate | `averaged_times` | `(a + b) / 2` |
+| pythagoras | `forgot_root` | `a² + b²` without the square root |
+| probability | `favourable_over_unfavourable` | red / blue instead of red / all |
+| average | `median` | the middle value |
+
+When two misconceptions produce the same number, or one accidentally produces the right answer, the item
+builder drops the duplicate and fills the slot with a near miss (answer ± a small step), tagged `near_miss`.
+94% of all wrong options are named misconceptions. The lowest share is in number sequences (74%), where
+"assume the last difference repeats" often gives the right answer for simple patterns.
+
+Because each wrong answer has a name, the student model counts misconceptions per student and skill, and the
+progress view can say "you keep adding the percentages" instead of only "percentages: 40%".
+
+### Verbal analogies
+
+Verbal analogies cannot be generated by formula, so they come from a small hand-written bank (10 items,
+written for this project). Each wrong option names the relation it actually expresses, which becomes the
+feedback ("this pair is a profession and its product; the given pair is a profession and its workplace").
+Ten items are a demonstration of the format, not a usable bank: a real bank needs hundreds of reviewed items.
+
+## 2. Student model
+
+### Bayesian Knowledge Tracing
+
+Each skill has a hidden state: known or not known. The model keeps `P(known)` and updates it after each
+answer with Bayes' rule:
+
+```
+correct:  P' = P(1 − slip) / (P(1 − slip) + (1 − P) · guess)
+wrong:    P' = P · slip / (P · slip + (1 − P)(1 − guess))
+learning: P'' = P' + (1 − P') · learn
+```
+
+Defaults: `P(init) = 0.3`, `learn = 0.15`, `slip = 0.1`, `guess = 0.25` (four options). A skill is
+*mastered* at `P ≥ 0.95`, *weak* at `P < 0.4` after at least two answers.
+
+Why BKT and not a neural model: a tutor for one student has a handful of answers per skill, not thousands.
+BKT is defined from the first answer, each number has a meaning a teacher understands, and every decision can
+be explained ("percentages are at 38% after 3 wrong answers").
+
+A correct answer given after two or more hints is logged as correct but counts as *not solved alone* for the
+model.
+
+### Prerequisite graph
+
+`syllabus.yaml` lists prerequisites (a DAG, checked for cycles on load). The graph is used three ways:
+
+1. **Mastery gating** (adaptive practice): a skill unlocks when all its prerequisites are mastered.
+2. **Root causes first**: if a skill and one of its prerequisites are both weak, the prerequisite is listed first.
+3. **Graph propagation** (optional, `propagate=True`): solving a skill raises its prerequisites a little
+   (`+0.3 · (1 − P_pre) · P_skill`); failing a skill lowers the skills that build on it
+   (`−0.2 · P_dep · (1 − P_skill)`). These are soft heuristics, not exact inference.
+
+## 3. Policies
+
+| Policy | Rule | Used for |
+|---|---|---|
+| `random` | uniform over skills | baseline |
+| `round-robin` | each skill in syllabus order, one question at a time | baseline |
+| `fixed` | syllabus order, 8 questions per skill (a workbook) | baseline |
+| `diagnostic` | skill with `P(known)` closest to 0.5, small penalty per attempt | placement test |
+| `adaptive` | least-mastered unlocked skill; no skill 3× in a row; every 6th question reviews the weakest mastered skill | practice |
+
+Difficulty follows mastery: level 1 below 0.45, level 2 below 0.8, level 3 above.
+
+## 4. Experiments
+
+### Synthetic students
+
+Logs of a tutor cannot evaluate the tutor, because we never observe what the student really knows. Synthetic
+students make the truth observable. Each one has:
+
+- an ability in 0.15–0.85; each skill is known with that probability **only if its prerequisites are known**;
+- its own slip (0.04–0.16), guess (0.20–0.32) and learning (0.08–0.30) rates.
+
+These rates are drawn per student and differ from the tutor's BKT defaults, so the model is always somewhat
+misspecified, as it would be with real students. In practice sessions, a student who practises a skill learns
+it with its learning rate if the prerequisites are known, and with probability 0.02 otherwise.
+
+### Detection (placement test)
+
+No learning during the test. After N questions the tutor classifies each skill as known (`P ≥ 0.5`) or not,
+and is scored against the hidden state. Results (seed 101, 1,000 students):
+
+| Questions | Policy | Accuracy | Weak recall | Weak precision |
+|---:|---|---:|---:|---:|
+| 13 | random | 76% | 88% | 77% |
+| 13 | round-robin | 80% | 73% | 93% |
+| 13 | diagnostic | 78% | 94% | 77% |
+| 13 | diagnostic+graph | 82% | 93% | 81% |
+| 26 | random | 84% | 90% | 86% |
+| 26 | round-robin | 89% | 93% | 90% |
+| 26 | diagnostic | 92% | 95% | 92% |
+| 26 | diagnostic+graph | 93% | 96% | 94% |
+| 39 | random | 89% | 93% | 90% |
+| 39 | round-robin | 90% | 98% | 87% |
+| 39 | diagnostic | 95% | 97% | 95% |
+| 39 | diagnostic+graph | 96% | 98% | 96% |
+
+Reading it:
+
+- With **one question per skill**, round-robin beats plain diagnostic on accuracy (80% vs 78%). The
+  diagnostic policy keeps asking about skills it is unsure of and leaves others at the prior, which it then
+  classifies as "not known": high weak recall (94%), low precision (77%). Covering everything once is the
+  better use of a very short test.
+- From **two questions per skill**, the diagnostic policy wins clearly (92% vs 89% at 26, 95% vs 90% at 39).
+- **Graph propagation** helps most when evidence is scarce (+4 points at 13 questions) and less later.
+- A practical placement test is therefore round-robin for the first pass and diagnostic after it; the current
+  code offers both policies but does not combine them yet.
+
+### Learning (practice session)
+
+120 questions, students learn while practising. Results (seed 102, 1,000 students):
+
+| Policy | Known at start | Known at end | Know all 13 | Questions on already-known skills | Questions on not-yet-learnable skills |
+|---|---:|---:|---:|---:|---:|
+| random | 4.90 | 10.40 | 21% | 62% | 15% |
+| fixed | 4.90 | 10.96 | 29% | 68% | 6% |
+| round-robin | 4.90 | 10.68 | 26% | 62% | 13% |
+| adaptive | 4.90 | **12.40** | **75%** | 64% | **1%** |
+
+- Adaptive practice ends with 2 more skills known than random practice, and 75% of students know every skill
+  vs 21%.
+- The difference comes from **mastery gating**: adaptive spends 1% of questions on skills the student cannot
+  learn yet, random spends 15%.
+- All policies spend about two thirds of the questions on skills the student already knows. For the adaptive
+  policy this is mostly *confirmation*: BKT needs several correct answers to move from 0.3 to 0.95. Lowering
+  the initial estimate for students who passed a placement test would cut this; a placement test followed by
+  practice is the natural next step.
+
+**Tuning was done on a separate seed.** The mastery threshold for unlocking a skill was chosen on seed 11
+(skills known at the end: 0.6 → 11.56, 0.75 → 11.96, 0.85 → 12.12, 0.95 → 12.25) and all reported numbers use
+seeds 101/102, so the reported results are not fitted to the test students.
+
+## 5. The LLM layer
+
+### Story rewrites
+
+A rewrite retells the problem in a context the student knows (village farm, football, market, travel in
+Georgia). The model is told to keep every number, keep the question and not state the answer. The
+deterministic guard (`validate.check_rewrite`) then requires:
+
+1. the multiset of numbers is identical to the original (`450`, `18%`, `x² − 5x + 6` all compared);
+2. at least 80% of letters are Georgian (the unknown `x` is ignored);
+3. it still asks something (`?`, იპოვეთ, გამოთვალეთ, ამოხსენით…);
+4. it does not mention the answer (პასუხი…);
+5. it is not more than about three times longer than the original.
+
+If any check fails, the student sees the original statement. Optionally, a **solver check** sends the rewritten
+problem and the four options to a model and requires it to pick the keyed option.
+
+### Hints
+
+The model gets the problem and the solution steps and is asked for one Socratic hint. The hint is used only if
+`answer_leaks` finds neither the answer value (as a standalone number) nor the option letter after
+"პასუხი/ვარიანტი". Otherwise, and always without a model, the hint is the first solution steps, stopping before
+the first step that contains the answer.
+
+### Fault injection
+
+Clean mock rewrites and step hints are corrupted in specific ways and passed through the guards (13 skills ×
+20 seeds):
+
+| Fault | What it simulates | Caught |
+|---|---|---:|
+| `drop_number` | a number replaced by "რამდენიმე" | 100% |
+| `change_number` | 600 → 601 | 100% |
+| `add_number` | an extra number in the story | 100% |
+| `english` | the model answers in English | 100% |
+| `leak_answer` | "(პასუხი: 840)" appended | 100% |
+| `no_question` | only the story sentence is returned | 100% |
+| `flip_question` | "უდიდესი" → "უმცირესი", "ჯამი" → "ნამრავლი" | **0%** |
+| hint `states_answer` | "ბოლოს მიიღებთ 840-ს" | 100% |
+| hint `states_label` | "სწორი ვარიანტია გ" | 100% |
+| hint `points_to_option` | "შეხედეთ სიაში მესამე ვარიანტს" | **0%** |
+
+Clean rewrites wrongly rejected: 0 of 240.
+
+The misses are structural, not bugs: a flipped question has the same numbers, and a positional hint has neither
+the value nor the letter. The solver check covers the first; the second would need an LLM judge or a stricter
+"no ordinal words" rule (which would also block legitimate hints like "the second step").
+
+## 6. Limitations
+
+- **Synthetic, not real, students.** The experiments show the policies behave as designed under the stated
+  assumptions (binary skill states, prerequisites, per-student slip/guess/learning). Real students forget,
+  have partial knowledge and get tired. A real evaluation would: collect answer logs, fit BKT parameters per
+  skill (EM or grid search on held-out students), and run an A/B test of adaptive vs fixed practice on a
+  pre/post test.
+- **BKT parameters are defaults.** Not fitted to any data.
+- **Graph propagation is heuristic.** The update sizes were not tuned and are not exact Bayesian inference
+  over the graph.
+- **Guards are lexical.** They check numbers, script and keywords. They cannot judge whether a story is
+  sensible, kind or culturally appropriate; that needs human review of a sample.
+- **Number sequences** may admit more than one rule; only five rule types are used, with five terms shown.
+- **No real-model numbers.** The LLM paths are tested with a scripted fake model; how often a real model's
+  rewrites pass the guard has not been measured here.
+- **Scope.** 13 skills from the maths and general-skills papers, not the full syllabus, and no Georgian
+  language and literature yet.

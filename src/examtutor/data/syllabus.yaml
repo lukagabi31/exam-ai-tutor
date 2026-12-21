@@ -1,0 +1,57 @@
+# Skills tracked by the tutor, grouped into topics of the entrance-exam maths and general-skills papers.
+# `prereqs` form a directed acyclic graph: the tutor does not drill a skill before its prerequisites look solid.
+topics:
+  arithmetic: არითმეტიკა
+  algebra: ალგებრა
+  geometry: გეომეტრია
+  data: სტატისტიკა და ალბათობა
+  general: ზოგადი უნარები
+
+skills:
+  - id: fractions
+    name: წილადები
+    topic: arithmetic
+  - id: percent
+    name: პროცენტები
+    topic: arithmetic
+    prereqs: [fractions]
+  - id: successive_percent
+    name: თანმიმდევრული პროცენტული ცვლილება
+    topic: arithmetic
+    prereqs: [percent]
+  - id: ratio
+    name: შეფარდება და პროპორცია
+    topic: arithmetic
+    prereqs: [fractions]
+  - id: linear_equation
+    name: წრფივი განტოლება
+    topic: algebra
+  - id: quadratic
+    name: კვადრატული განტოლება
+    topic: algebra
+    prereqs: [linear_equation]
+  - id: arithmetic_progression
+    name: არითმეტიკული პროგრესია
+    topic: algebra
+    prereqs: [linear_equation]
+  - id: work_rate
+    name: ერთობლივი მუშაობის ამოცანები
+    topic: algebra
+    prereqs: [fractions, linear_equation]
+  - id: pythagoras
+    name: პითაგორას თეორემა
+    topic: geometry
+  - id: probability
+    name: ალბათობა
+    topic: data
+    prereqs: [fractions]
+  - id: average
+    name: საშუალო არითმეტიკული
+    topic: data
+  - id: number_sequence
+    name: რიცხვითი მიმდევრობები
+    topic: general
+  - id: verbal_analogy
+    name: ვერბალური ანალოგიები
+    topic: general
+    source: bank

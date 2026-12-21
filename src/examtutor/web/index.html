@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>exam-ai-tutor · AI რეპეტიტორი</title>
+<style>
+  :root { --bg:#f6f7fb; --card:#fff; --ink:#1d2433; --muted:#667085; --line:#e4e7ec; --accent:#2f6fed;
+          --ok:#12805c; --bad:#c4320a; --warn:#b54708; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.55 system-ui, "Noto Sans Georgian", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 22px; background:var(--card);
+           border-bottom:1px solid var(--line); }
+  header b { font-size:18px; } #arrows { font-size:20px; letter-spacing:2px; }
+  main { max-width:1080px; margin:22px auto; padding:0 16px; display:grid; grid-template-columns: 1fr 330px; gap:18px; }
+  @media (max-width:860px) { main { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  .muted { color:var(--muted); font-size:14px; }
+  .stem { font-size:19px; margin:10px 0 16px; }
+  .opt { display:block; width:100%; text-align:left; margin:8px 0; padding:11px 14px; border:1px solid var(--line);
+         border-radius:9px; background:#fff; font:inherit; cursor:pointer; }
+  .opt:hover:not(:disabled) { border-color:var(--accent); }
+  .opt.ok { border-color:var(--ok); background:#ecfdf3; } .opt.bad { border-color:var(--bad); background:#fef3f2; }
+  button.main { background:var(--accent); color:#fff; border:0; border-radius:9px; padding:10px 16px; font:inherit; cursor:pointer; }
+  button.ghost { background:none; border:1px solid var(--line); border-radius:9px; padding:9px 14px; font:inherit; cursor:pointer; }
+  .box { margin-top:14px; padding:12px 14px; border-radius:9px; background:#f2f4f7; }
+  .box.ok { background:#ecfdf3; } .box.bad { background:#fef3f2; }
+  ol { margin:6px 0 0; padding-left:22px; }
+  .skill { margin:9px 0; } .bar { height:7px; background:#eef0f4; border-radius:4px; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .skill.weak .bar i { background:var(--bad); } .skill.mastered .bar i { background:var(--ok); }
+  .tag { font-size:12px; padding:1px 7px; border-radius:10px; background:#f2f4f7; margin-left:6px; }
+  input { font:inherit; padding:9px 12px; border:1px solid var(--line); border-radius:9px; }
+</style>
+</head>
+<body>
+<header><b>🏹 AI რეპეტიტორი</b><span id="arrows" title="ისრები"></span></header>
+<main>
+  <section class="card" id="practice">
+    <div id="login">
+      <p>შეიყვანეთ სახელი, რომ პროგრესი შეინახოს.</p>
+      <input id="name" placeholder="სახელი" maxlength="40"> <button class="main" onclick="start()">დაწყება</button>
+    </div>
+    <div id="q" hidden>
+      <div class="muted" id="meta"></div>
+      <div class="stem" id="stem"></div>
+      <div id="opts"></div>
+      <button class="ghost" id="hintBtn" onclick="getHint()">მინიშნება</button>
+      <div id="hint" class="box" hidden></div>
+      <div id="result" hidden></div>
+      <p><button class="main" id="nextBtn" onclick="next()" hidden>შემდეგი ამოცანა →</button></p>
+    </div>
+  </section>
+  <aside class="card">
+    <b>ჩემი პროგრესი</b>
+    <div class="muted" id="summary">ჯერ არცერთ ამოცანას არ გიპასუხიათ.</div>
+    <div id="skills"></div>
+  </aside>
+</main>
+<script>
+let student = localStorage.getItem("tutor-student") || "";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LEVEL = {1: "მარტივი", 2: "საშუალო", 3: "რთული"};
+const STATUS = {mastered: "ათვისებულია", weak: "სუსტი", learning: "სწავლობს", unseen: "ჯერ არ გიცდია"};
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json"},
+                                      body: JSON.stringify({student, ...body})} : {});
+  return [r.status, await r.json()];
+}
+function arrows(n) { $("arrows").textContent = "🏹".repeat(n) + "·".repeat(5 - n); }
+
+async function start() {
+  student = $("name").value.trim() || student;
+  if (!student) return;
+  localStorage.setItem("tutor-student", student);
+  $("login").hidden = true; $("q").hidden = false;
+  await next(); await progress();
+}
+async function next() {
+  const [code, d] = await api("/api/next", {});
+  $("result").hidden = true; $("hint").hidden = true; $("nextBtn").hidden = true; $("hintBtn").hidden = false;
+  if (code === 429) { $("stem").textContent = `ისრები ამოგეწურათ. შემდეგი ისარი ${d.minutes} წუთში დაბრუნდება. ` +
+                      "ამასობაში გადახედეთ სუსტ თემებს მარჯვნივ."; $("opts").innerHTML = ""; return; }
+  if (code !== 200) { $("stem").textContent = d.error; return; }
+  arrows(d.arrows);
+  const it = d.item;
+  $("meta").textContent = `${d.skill_name} · ${LEVEL[it.difficulty]}` + (it.origin === "llm-rewrite" ? " · AI-ით გადაწერილი პირობა" : "");
+  $("stem").textContent = it.stem;
+  $("opts").innerHTML = it.options.map((o) =>
+    `<button class="opt" data-l="${esc(o.label)}" onclick="answer('${esc(o.label)}')"><b>${esc(o.label)})</b> ${esc(o.text)}</button>`).join("");
+}
+async function getHint() {
+  const [code, d] = await api("/api/hint", {});
+  if (code !== 200) return;
+  $("hint").hidden = false; $("hint").textContent = "💡 " + d.hint;
+}
+async function answer(label) {
+  const [code, d] = await api("/api/answer", {label});
+  if (code !== 200) return;
+  document.querySelectorAll(".opt").forEach((b) => {
+    b.disabled = true;
+    if (b.dataset.l === d.correct_label) b.classList.add("ok");
+    else if (b.dataset.l === label) b.classList.add("bad");
+  });
+  arrows(d.arrows);
+  const head = d.correct ? "✅ სწორია!" : `❌ სწორი პასუხია ${esc(d.correct_label)}) ${esc(d.answer)}.`;
+  const why = d.feedback ? `<p>${esc(d.feedback)}</p>` : "";
+  $("result").className = "box " + (d.correct ? "ok" : "bad");
+  $("result").innerHTML = `<b>${head}</b>${why}<div class="muted">ამოხსნა:</div><ol>${d.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`;
+  $("result").hidden = false; $("nextBtn").hidden = false; $("hintBtn").hidden = true;
+  await progress();
+}
+async function progress() {
+  const [code, p] = await api(`/api/progress?student=${encodeURIComponent(student)}`);
+  if (code !== 200) return;
+  arrows(p.arrows);
+  $("summary").textContent = p.answered ? `ნაპასუხები: ${p.answered}.` + (p.weak.length ? ` სუსტი თემები: ${p.weak.join(", ")}.` : "")
+                                        : "ჯერ არცერთ ამოცანას არ გიპასუხიათ.";
+  $("skills").innerHTML = p.skills.map((s) => `<div class="skill ${s.status}">${esc(s.name)}<span class="tag">${STATUS[s.status]}</span>
+     <div class="bar"><i style="width:${Math.round(s.mastery * 100)}%"></i></div></div>`).join("");
+}
+if (student) { $("name").value = student; }
+</script>
+</body>
+</html>

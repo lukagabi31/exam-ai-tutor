@@ -1,0 +1,329 @@
+{
+  "config": {
+    "students": 1000,
+    "seed": 101,
+    "item_seeds_per_difficulty": 200,
+    "skills": 13
+  },
+  "items": {
+    "per_skill": [
+      {
+        "skill": "fractions",
+        "name": "წილადები",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 341,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.964
+      },
+      {
+        "skill": "percent",
+        "name": "პროცენტები",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 241,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.985
+      },
+      {
+        "skill": "successive_percent",
+        "name": "თანმიმდევრული პროცენტული ცვლილება",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 60,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.805
+      },
+      {
+        "skill": "ratio",
+        "name": "შეფარდება და პროპორცია",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 352,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.961
+      },
+      {
+        "skill": "linear_equation",
+        "name": "წრფივი განტოლება",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 581,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.984
+      },
+      {
+        "skill": "quadratic",
+        "name": "კვადრატული განტოლება",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 221,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.963
+      },
+      {
+        "skill": "arithmetic_progression",
+        "name": "არითმეტიკული პროგრესია",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 537,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.968
+      },
+      {
+        "skill": "work_rate",
+        "name": "ერთობლივი მუშაობის ამოცანები",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 171,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.936
+      },
+      {
+        "skill": "pythagoras",
+        "name": "პითაგორას თეორემა",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 72,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.989
+      },
+      {
+        "skill": "probability",
+        "name": "ალბათობა",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 206,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.974
+      },
+      {
+        "skill": "average",
+        "name": "საშუალო არითმეტიკული",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 599,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.969
+      },
+      {
+        "skill": "number_sequence",
+        "name": "რიცხვითი მიმდევრობები",
+        "source": "generator",
+        "items": 600,
+        "unique_stems": 237,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 0.736
+      },
+      {
+        "skill": "verbal_analogy",
+        "name": "ვერბალური ანალოგიები",
+        "source": "bank",
+        "items": 600,
+        "unique_stems": 10,
+        "structural_fail": 0,
+        "checker_disagree": 0,
+        "named_distractors": 1.0
+      }
+    ],
+    "items": 7800,
+    "structural_fail": 0,
+    "checker_disagree": 0,
+    "named_distractors": 0.941
+  },
+  "detection": [
+    {
+      "policy": "random",
+      "budget": 13,
+      "accuracy": 0.7637692307692308,
+      "weak_recall": 0.8830402164555405,
+      "weak_precision": 0.7720430107526882
+    },
+    {
+      "policy": "round-robin",
+      "budget": 13,
+      "accuracy": 0.7971538461538462,
+      "weak_recall": 0.7302914770630918,
+      "weak_precision": 0.9304293324976496
+    },
+    {
+      "policy": "diagnostic",
+      "budget": 13,
+      "accuracy": 0.7832307692307693,
+      "weak_recall": 0.9391218792276472,
+      "weak_precision": 0.766743648960739
+    },
+    {
+      "policy": "diagnostic+graph",
+      "budget": 13,
+      "accuracy": 0.8204615384615385,
+      "weak_recall": 0.9308818103554298,
+      "weak_precision": 0.8102986832244942
+    },
+    {
+      "policy": "random",
+      "budget": 26,
+      "accuracy": 0.8420769230769231,
+      "weak_recall": 0.8992743819948346,
+      "weak_precision": 0.8556049613854435
+    },
+    {
+      "policy": "round-robin",
+      "budget": 26,
+      "accuracy": 0.8887692307692308,
+      "weak_recall": 0.9258393801500431,
+      "weak_precision": 0.8992951857603632
+    },
+    {
+      "policy": "diagnostic",
+      "budget": 26,
+      "accuracy": 0.9163846153846154,
+      "weak_recall": 0.9508055589718362,
+      "weak_precision": 0.9183891660727014
+    },
+    {
+      "policy": "diagnostic+graph",
+      "budget": 26,
+      "accuracy": 0.9337692307692308,
+      "weak_recall": 0.9602754888697577,
+      "weak_precision": 0.9355379822669543
+    },
+    {
+      "policy": "random",
+      "budget": 39,
+      "accuracy": 0.8894615384615385,
+      "weak_recall": 0.9269462550731767,
+      "weak_precision": 0.8994033412887829
+    },
+    {
+      "policy": "round-robin",
+      "budget": 39,
+      "accuracy": 0.8950769230769231,
+      "weak_recall": 0.9799532652810232,
+      "weak_precision": 0.8690151597775112
+    },
+    {
+      "policy": "diagnostic",
+      "budget": 39,
+      "accuracy": 0.948076923076923,
+      "weak_recall": 0.9693764604599681,
+      "weak_precision": 0.9487241213288397
+    },
+    {
+      "policy": "diagnostic+graph",
+      "budget": 39,
+      "accuracy": 0.9624615384615385,
+      "weak_recall": 0.9756487516910589,
+      "weak_precision": 0.9647330657910738
+    }
+  ],
+  "learning": [
+    {
+      "policy": "random",
+      "budget": 120,
+      "known_start": 4.897,
+      "known_end": 10.399,
+      "all_known": 0.21,
+      "on_known": 0.6217,
+      "not_ready": 0.14781666666666668
+    },
+    {
+      "policy": "fixed",
+      "budget": 120,
+      "known_start": 4.897,
+      "known_end": 10.956,
+      "all_known": 0.292,
+      "on_known": 0.6755333333333333,
+      "not_ready": 0.058291666666666665
+    },
+    {
+      "policy": "round-robin",
+      "budget": 120,
+      "known_start": 4.897,
+      "known_end": 10.684,
+      "all_known": 0.265,
+      "on_known": 0.6180166666666667,
+      "not_ready": 0.13260833333333333
+    },
+    {
+      "policy": "adaptive",
+      "budget": 120,
+      "known_start": 4.897,
+      "known_end": 12.396,
+      "all_known": 0.753,
+      "on_known": 0.6422833333333333,
+      "not_ready": 0.006983333333333334
+    }
+  ],
+  "guards": {
+    "clean_rewrites_accepted": 1.0,
+    "clean_rewrites": 240,
+    "rewrite_faults": {
+      "drop_number": {
+        "injected": 240,
+        "caught": 240,
+        "rate": 1.0
+      },
+      "change_number": {
+        "injected": 240,
+        "caught": 240,
+        "rate": 1.0
+      },
+      "add_number": {
+        "injected": 240,
+        "caught": 240,
+        "rate": 1.0
+      },
+      "english": {
+        "injected": 240,
+        "caught": 240,
+        "rate": 1.0
+      },
+      "leak_answer": {
+        "injected": 240,
+        "caught": 240,
+        "rate": 1.0
+      },
+      "no_question": {
+        "injected": 240,
+        "caught": 240,
+        "rate": 1.0
+      },
+      "flip_question": {
+        "injected": 200,
+        "caught": 0,
+        "rate": 0.0
+      }
+    },
+    "hint_faults": {
+      "states_answer": {
+        "injected": 260,
+        "caught": 260,
+        "rate": 1.0
+      },
+      "states_label": {
+        "injected": 260,
+        "caught": 260,
+        "rate": 1.0
+      },
+      "points_to_option": {
+        "injected": 260,
+        "caught": 0,
+        "rate": 0.0
+      }
+    }
+  },
+  "seconds": 20.9
+}
